@@ -28,7 +28,7 @@ planning:
 # ============================================================
 execution:
   # Max loop iterations; multiplied by steps_per_loop to get step_n when step_n not set
-  max_loops: 2
+  max_loops: 1
   # Steps per loop: fixed at 5 (propose/construct/calculate/backtest/feedback)
   steps_per_loop: 5
   # Total steps (highest priority); overrides max_loops * steps_per_loop when set
@@ -62,12 +62,12 @@ evolution:
   # Flow: both enabled → round 0=original, 1=mutation, 2=crossover, ...
   #       mutation only → round 0=original, 1+=mutation, ...
   #       crossover only → round 0=original, 1+=crossover, ...
-  max_rounds: 3
+  max_rounds: 2
 
   # Crossover: number of parents selected per crossover operation
   crossover_size: 2
   # Crossover: number of combinations per round (parallelism after crossover)
-  crossover_n: 2
+  crossover_n: 1
 
   # Parallel execution within each evolution phase
   # true: original round = all n directions in parallel; mutation/crossover rounds = all tasks in parallel
@@ -104,7 +104,7 @@ evolution:
 # ============================================================
 quality_gate:
   # Consistency check (hypothesis–description–expression). Uses LLM to verify and correct expression if needed
-  consistency_enabled: false
+  consistency_enabled: true
 
   # Complexity check: symbol length, base features count, free args ratio
   complexity_enabled: true
@@ -125,7 +125,7 @@ quality_gate:
 # ============================================================
 factor:
   # Number of factors to generate per hypothesis
-  factors_per_hypothesis: 1
+  factors_per_hypothesis: 2
 
   # Complexity constraints (important for preventing overfitting; keep symbol length under ~250)
   complexity:

@@ -48,6 +48,15 @@ class QlibAlphaAgentScenario(QlibFactorScenario):
                 runtime_environment=self.get_runtime_environment(),
             )
         )
+        self._background += (
+            "\n\n[STRICT DATA & EXPRESSION CONSTRAINTS]\n"
+            "- Dataset scope: Daily equity OHLCV panel data ONLY.\n"
+            "- Allowed raw variables (5 only): $open, $close, $high, $low, $volume.\n"
+            "- NEVER use $return (not in daily_pv.h5); always compute daily return via TS_PCTCHANGE($close, 1).\n"
+            "- NEVER invent or require intraday/minute/hourly bars, crypto/stablecoins, order book, ETF flow, fundamentals, or news data.\n"
+            "- Keep operator signatures exact: TS_PCTCHANGE(A, p), ZSCORE(A) [1 arg, cross-sectional], TS_ZSCORE(A, n) [2 args, time-series].\n"
+            "- Enforce dimensional consistency and scale-invariance: normalize price ranges by $close (e.g., ($high - $low) / ($close + 1e-8)) and normalize $volume via rolling mean/ratio/pct-change before cross-sectional RANK or division.\n"
+        )
         self._source_data = deepcopy(local_get_data_folder_intro(use_local=use_local))
         self._output_format = deepcopy(T(f"{tpl_prefix}:qlib_factor_output_format").r())
         self._interface = deepcopy(T(f"{tpl_prefix}:qlib_factor_interface").r())

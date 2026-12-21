@@ -345,11 +345,11 @@ hypothesis2experiment:
         - Factor expressions MUST NOT exceed 250 characters. This is a HARD LIMIT.
         - **WARNING: Overly complex/long expressions (> 250 chars) are highly prone to OVERFITTING.** They may perform well on training data but fail catastrophically on test data.
         - **Simple factors generalize better.** A concise factor with moderate performance is FAR more valuable than a complex one with high training performance but poor test performance.
-        - Example of GOOD (short, ~50 chars): `RANK(TS_MEAN($return, 20))`
-        - Example of GOOD (moderate, ~100 chars): `RANK(TS_CORR($close, $volume, 10)) * SIGN(TS_MEAN($return, 5))`
+        - Example of GOOD (short, ~50 chars): `RANK(TS_MEAN(TS_PCTCHANGE($close, 1), 20))`
+        - Example of GOOD (moderate, ~100 chars): `RANK(TS_CORR($close, $volume, 10)) * SIGN(TS_MEAN(TS_PCTCHANGE($close, 1), 5))`
         - Example of BAD (too long, > 250 chars): `RANK(POW(TS_CORR($close, SEQUENCE(15), 15), 2)) * RANK(TS_MEAN(($high - $low) / ($volume + 1e-8), 15)) * ...`
       - **Base Features (ER) Limit: ≤ 6 distinct raw features**
-        - Use at most 6 distinct base features (e.g., $close, $open, $high, $low, $volume, $return).
+        - Use at most 6 distinct base features (available OHLCV only: $open, $close, $high, $low, $volume; NEVER use $return).
         - Reusing the same feature multiple times is acceptable, but using too many different features indicates over-engineering.
         - Prefer factors that focus on 2-4 core features rather than using all available features.
       - **Simplicity Priority (ANTI-OVERFITTING):**
@@ -423,7 +423,12 @@ hypothesis2experiment:
     - $high: high price of the stock on that day.
     - $low: low price of the stock on that day.
     - $volume: volume of the stock on that day.
-    - $return: daily return of the stock on that day.
+    - STRICT DATA & SYNTAX CONSTRAINTS (MUST FOLLOW):
+      - Available raw columns in the dataset are ONLY: $open, $close, $high, $low, $volume (and $factor for price adjustment only; use OHLCV for alpha features).
+      - NEVER use `$return` or `return` — the dataset has NO `$return` column. Always compute daily return as `TS_PCTCHANGE($close, 1)`.
+      - NEVER propose features requiring unavailable data such as limit order book (LOB), bid/ask quotes, intraday ticks, or fundamental/earnings metrics.
+      - Every `$`-prefixed variable used in the expression (especially `$close` when computing `TS_PCTCHANGE($close, 1)`) MUST be explicitly listed in the factor's `variables` dictionary.
+      - Avoid trivial or degenerate expressions that cancel out to constants (e.g., `($high - $low) / ($high - $low + 1e-8)`).
 
     Allowed operators and functions in factor expressions are: 
     {{function_lib_description}}
@@ -467,14 +472,14 @@ expression_duplication: |-
     - **Root Cause**: Complex expressions with many nested functions, conditional branches, and parameters fit noise in training data rather than true market patterns.
     - **Action Required**: Generate a FUNDAMENTALLY SIMPLER expression. Do NOT just remove a few characters - redesign the factor from scratch.
     - **Target Length**: 50-150 characters for optimal generalization. Anything over 200 is suspicious.
-    - **Example of GOOD** (~50 chars): `RANK(TS_MEAN($return, 20))`
-    - **Example of ACCEPTABLE** (~100 chars): `RANK(TS_CORR($close, $volume, 10)) * SIGN(TS_MEAN($return, 5))`
+    - **Example of GOOD** (~50 chars): `RANK(TS_MEAN(TS_PCTCHANGE($close, 1), 20))`
+    - **Example of ACCEPTABLE** (~100 chars): `RANK(TS_CORR($close, $volume, 10)) * SIGN(TS_MEAN(TS_PCTCHANGE($close, 1), 5))`
     - **Example of BAD** (> 200 chars): Any expression with multiple nested functions, complex conditionals, or many arithmetic operations.
     - **REMEMBER**: A simple factor with IC=0.03 that generalizes is FAR more valuable than a complex factor with IC=0.06 that overfits.
   {% endif %}
   {% if num_base_features > base_features_threshold %}
   - **Base Features Count (ER) Check Failed: Number of base features ({{ num_base_features }}) exceeds threshold ({{ base_features_threshold }})**
-    - **CRITICAL**: The factor uses too many distinct raw features (e.g., $close, $open, $high, $low, $volume, $return).
+    - **CRITICAL**: The factor uses too many distinct raw features (available OHLCV only: $open, $close, $high, $low, $volume; NEVER use $return).
     - **Action Required**: Reduce the number of distinct base features used. Focus on 2-4 core features instead of using all available features.
     - Target: Use at most {{ base_features_threshold }} distinct base features. Reusing the same feature multiple times is acceptable.
   {% endif %}

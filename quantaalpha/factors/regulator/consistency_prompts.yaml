@@ -112,7 +112,7 @@ expression_correction_system: |-
   - BB_MIDDLE(A, n), BB_UPPER(A, n), BB_LOWER(A, n)
   
   **Available Variables:**
-  - $open, $close, $high, $low, $volume, $return
+  - $open, $close, $high, $low, $volume
   
   **Rules:**
   - Expression must be parsable and executable

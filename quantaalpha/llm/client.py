@@ -784,14 +784,47 @@ class APIBackend:
                     logger.info(f"{LogColors.CYAN}Response(cached):{display_cr}{LogColors.END}", tag="llm_messages")
                 return cache_result, None
 
+        _qwen_profile_name = "thinking_coding"
+        _qwen_caller = "default"
+        _qwen_profiles = {
+            "thinking_general": {
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "presence_penalty": 1.5,
+                "extra_body": {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0},
+            },
+            "thinking_coding": {
+                "temperature": 0.6,
+                "top_p": 0.95,
+                "presence_penalty": 0.0,
+                "extra_body": {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0},
+            },
+        }
+        for _fi in inspect.stack():
+            _fn = _fi.filename.replace("\\", "/")
+            if "quantaalpha/" not in _fn or "quantaalpha/llm/" in _fn:
+                continue
+            _cls = _fi.frame.f_locals["self"].__class__.__name__ if "self" in _fi.frame.f_locals else ""
+            _qwen_caller = f"{Path(_fn).name}:{_cls or _fi.function}"
+            if _cls in ("AlphaAgentHypothesisGen", "QlibFactorHypothesisGen"):
+                _qwen_profile_name = "thinking_general"
+            elif _cls in ("AlphaAgentHypothesis2FactorExpression", "QlibFactorHypothesis2Experiment", "BacktestHypothesis2FactorExpression"):
+                _qwen_profile_name = "thinking_coding"
+            elif any(_fn.endswith(s) for s in ("pipeline/planning.py", "evolution/mutation.py", "evolution/crossover.py", "factors/feedback.py")):
+                _qwen_profile_name = "thinking_general"
+            else:
+                _qwen_profile_name = "thinking_coding"
+            break
+        _qp = _qwen_profiles[_qwen_profile_name]
+
         if temperature is None:
-            temperature = LLM_SETTINGS.chat_temperature
+            temperature = _qp["temperature"] if "qwen" in str(self.reasoning_model if reasoning_flag else self.chat_model).lower() else LLM_SETTINGS.chat_temperature
         if max_tokens is None:
             max_tokens = LLM_SETTINGS.chat_max_tokens
         if frequency_penalty is None:
             frequency_penalty = LLM_SETTINGS.chat_frequency_penalty
         if presence_penalty is None:
-            presence_penalty = LLM_SETTINGS.chat_presence_penalty
+            presence_penalty = _qp["presence_penalty"] if "qwen" in str(self.reasoning_model if reasoning_flag else self.chat_model).lower() else LLM_SETTINGS.chat_presence_penalty
 
         # Use index 4 to skip the current function and intermediate calls,
         # and get the locals of the caller's frame.
@@ -849,6 +882,13 @@ class APIBackend:
                 frequency_penalty=frequency_penalty,
                 presence_penalty=presence_penalty,
             )
+            if "qwen" in str(model).lower():
+                kwargs["top_p"] = _qp["top_p"]
+                kwargs["extra_body"] = _qp["extra_body"]
+                logger.info(
+                    f"[Qwen3.5-Profile] {_qwen_profile_name} | caller={_qwen_caller} | "
+                    f"temp={temperature} top_p={_qp['top_p']} presence={presence_penalty} extra={_qp['extra_body']}"
+                )
             
             if json_mode:
                 if add_json_in_prompt:
@@ -922,7 +962,16 @@ class APIBackend:
                         resp = fixed_resp
                         logger.info("Fixed JSON format issues")
                     except json.JSONDecodeError as e2:
-                        logger.warning(f"JSON fix failed: {e2}, using raw response")
+                        try:
+                            import json_repair
+                            repaired = json_repair.loads(resp)
+                            if isinstance(repaired, (dict, list)) and repaired:
+                                resp = json.dumps(repaired, ensure_ascii=False)
+                                logger.info("Fixed JSON format issues with json_repair")
+                            else:
+                                logger.warning(f"JSON fix failed: {e2}, snippet:\n{resp[600:1300]}")
+                        except Exception:
+                            logger.warning(f"JSON fix failed: {e2}, snippet:\n{resp[600:1300]}")
         if self.dump_chat_cache:
             self.cache.chat_set(input_content_json, resp)
         return resp, finish_reason
